@@ -1,0 +1,121 @@
+{
+  "projectType": "ai-ml",
+  "projectName": "Agentic-AFL",
+  "projectDescription": "A neuro-symbolic fuzzing orchestration framework that augments AFL++ with an LLM-driven agent to automatically bypass math/crypto stalls in ICS/OT binaries using Ghidra P-Code analysis, Z3 SMT solving, and constraint-aware retrieval.",
+  "theme": "aspen",
+  "primaryColor": "#E85D26",
+  "lightColor": "#FF7A45",
+  "darkColor": "#B84010",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "how-it-works"
+            ]
+          },
+          {
+            "group": "Configuration",
+            "pages": [
+              "configuration/settings",
+              "configuration/environment-variables"
+            ]
+          },
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/writing-a-harness",
+              "guides/running-a-campaign",
+              "guides/harvest-mode",
+              "guides/custom-mutator"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/overview",
+              "architecture/extractor-pipeline",
+              "architecture/orchestrator",
+              "architecture/fuzzer-bridge"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Reference",
+        "groups": [
+          {
+            "group": "CLI Reference",
+            "pages": [
+              "reference/cli/fuzz",
+              "reference/cli/plot"
+            ]
+          },
+          {
+            "group": "Python API",
+            "pages": [
+              "reference/api/campaign-runner",
+              "reference/api/agent-loop",
+              "reference/api/models",
+              "reference/api/llm-client",
+              "reference/api/z3-sandbox"
+            ]
+          },
+          {
+            "group": "Data & Schema",
+            "pages": [
+              "reference/data/constraint-tags",
+              "reference/data/database-schema"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "LLM-driven Z3 SMT script generation from Ghidra P-Code slices to bypass math/crypto constraints in AFL++ stalls",
+    "K-way voting: generates K Z3 scripts in parallel and picks the first SAT result, mitigating LLM syntax error rate",
+    "ReAct self-repair loop: feeds Z3 solver errors back to the LLM for up to N iterative repair attempts",
+    "CARM (Constraint-Aware Retrieval Module): Jaccard similarity retrieval of past successful Z3 templates from PostgreSQL",
+    "Taint-bounded backward slicing of P-Code via Ghidra headless — isolates input-dependent instructions only",
+    "Asynchronous payload injection into AFL++ sync directory — zero blocking of fuzzer throughput",
+    "Harvest mode: autonomously builds a CARM corpus from verified (edge-delta confirmed) solves",
+    "Rich TUI dashboard with braille-dot coverage sparkline, pipeline stage tracker, and event log",
+    "Multi-architecture support: ARM32, ARM64, x86, x86_64, MIPS32, PPC32",
+    "Multi-provider LLM support: OpenAI (GPT-4.1) and Google Gemini backends"
+  ],
+  "publicApiSurface": [
+    "CLI: agentic-afl fuzz <harness> -i <seeds> [--duration] [--stall-minutes] [--tui] [--custom-mutator] [--log-dir]",
+    "CLI: agentic-afl plot <json_file> [-o output.png]",
+    "CampaignRunner(harness, seed_dir, duration, stall_minutes, accept_marker, custom_mutator, log_dir, target_name)",
+    "CampaignRunner.run() -> CampaignResult",
+    "CampaignRunner.request_shutdown()",
+    "CampaignResult: target_name, baseline_edges, final_edges, edge_gain, edge_gain_pct, bypass_detected, payloads_injected, stalls_detected, llm_calls, timeline",
+    "AgentLoop(afl_output_dir, afl_sync_dir, target_binary, stall_address_override, min_stall_cycles, harvest_mode)",
+    "AgentLoop.setup()",
+    "AgentLoop.run()",
+    "AgentLoop.get_metrics() -> dict",
+    "AgentLoop.shutdown()",
+    "LLMClient(provider, temperature, max_tokens)",
+    "LLMClient.generate_z3_scripts(Z3GenerationRequest) -> list[Z3Script]",
+    "LLMClient.repair_z3_script(request, failed_script, error_result, attempt_number) -> Z3Script",
+    "Z3Sandbox.execute(Z3Script) -> Z3Result",
+    "PCodeSlicer.extract_slice(binary_path, stall_address, taint_source) -> PCodeSlice",
+    "ConstraintProfiler.analyze(PCodeSlice) -> ConstraintProfile",
+    "PayloadInjector.inject(SolvedPayload) -> Path",
+    "SpecStore.initialize()",
+    "SpecStore.upsert_spec(...)",
+    "SpecStore.query_by_jaccard(tags, architecture, threshold, max_results)",
+    "CARMRetriever.query(query_profile, architecture) -> list[RetrievalResult]",
+    "settings (AgenticAFLConfig singleton): all tunable configuration parameters",
+    "ConstraintTag enum: CONSTANT_EQUALITY, RANGE_BOUND, MULTI_WAY_BRANCH, BITMASK_CHECK, BITWISE_LOOP, BIT_FIELD_EXTRACTION, MODULAR_ARITHMETIC, OVERFLOW_DEPENDENT, LINEAR_CONSTRAINT, INDEXED_LOOKUP, LENGTH_GATED_ACCESS, CHAINED_LOAD, COUNTED_LOOP, INPUT_DEPENDENT_LOOP, CALLEE_DEPENDENCY, NESTED_CONDITIONAL",
+    "Architecture enum: ARM32, ARM64, X86, X86_64, MIPS32, PPC32",
+    "Z3Verdict enum: SAT, UNSAT, TIMEOUT, SYNTAX_ERROR, RUNTIME_ERROR, UNKNOWN",
+    "StallSeverity enum: CRITICAL, HIGH, MEDIUM, LOW"
+  ]
+}

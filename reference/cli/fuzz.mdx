@@ -1,0 +1,135 @@
+---
+title: "agentic-afl fuzz — Run a Fuzzing Campaign"
+sidebarTitle: "fuzz"
+description: "Launch an AFL++ fuzzing campaign with the Agentic-AFL agent as a co-process. Manages stall detection, constraint solving, and payload injection."
+---
+
+`agentic-afl fuzz` launches an AFL++ fuzzing campaign with the Agentic-AFL agent running as an asynchronous co-process. It manages the full lifecycle: starting AFL++, running the AgentLoop, detecting stalls, solving constraints, and injecting payloads.
+
+## Synopsis
+
+```bash
+agentic-afl fuzz <harness> -i <seeds> [options]
+```
+
+## Required Arguments
+
+<ParamField path="harness" type="string" required>
+  Path to the AFL++-instrumented harness binary. Must exist and be compiled with `afl-cc`. Agentic-AFL resolves this to an absolute path before launching AFL++.
+</ParamField>
+
+<ParamField query="-i / --seeds" type="string" required>
+  Directory containing initial seed corpus files. The directory must exist and contain at least one file before the campaign starts.
+</ParamField>
+
+## Optional Flags
+
+<ParamField query="--duration" type="string" default="1h">
+  Campaign duration. Accepts `h` (hours), `m` (minutes), or `s` (seconds). Examples: `"6h"`, `"30m"`, `"90s"`. The value is parsed internally to seconds and controls the campaign wall-clock runtime.
+</ParamField>
+
+<ParamField query="--stall-minutes" type="integer" default="5">
+  Minutes of edge plateau before the agent triggers. Lower values catch stalls faster but may cause false triggers early in the campaign when edge growth is naturally slow.
+</ParamField>
+
+<ParamField query="--accept-marker" type="string" default="ACCEPT">
+  Stdout/stderr marker the harness prints when the math wall is bypassed. Used to detect bypass and trigger Level 3 mutator deployment. Set this to match whatever your harness emits on a successful constraint pass.
+</ParamField>
+
+<ParamField query="--custom-mutator" type="string">
+  Path to a Python AFL++ custom mutator script. Deployed automatically after bypass is detected (Level 3). The script is passed directly to AFL++ via the `AFL_CUSTOM_MUTATOR_LIBRARY` environment variable.
+</ParamField>
+
+<ParamField query="--log-dir" type="string">
+  Directory for JSON campaign result files. Files are named `<target>_<timestamp>.json`. The directory is created if it does not already exist. These JSON files are the input for `agentic-afl plot`.
+</ParamField>
+
+<ParamField query="--name" type="string">
+  Campaign name. Defaults to the harness filename stem (e.g., a harness at `./build/dnp3_harness` produces the name `dnp3_harness`). Used as a label in the campaign summary and in the log filename.
+</ParamField>
+
+<ParamField query="--tui" type="boolean">
+  Enable the Rich terminal UI dashboard with a live coverage sparkline and pipeline stage tracker. Requires the `rich` package (`pip install rich`). When active, standard log output is suppressed and all events are routed through the TUI instead.
+</ParamField>
+
+<ParamField query="--debug" type="boolean">
+  Enable debug logging. Saves raw LLM completions and Z3 scripts to `/tmp/agentic_afl_debug/` for post-mortem analysis.
+</ParamField>
+
+## Examples
+
+<CodeGroup>
+
+```bash Basic 1-hour campaign
+agentic-afl fuzz ./harness -i ./seeds --duration 1h
+```
+
+```bash 6-hour campaign with TUI and result logging
+agentic-afl fuzz ./harness -i ./seeds \
+  --duration 6h \
+  --tui \
+  --log-dir ./results
+```
+
+```bash Custom accept marker and custom mutator
+agentic-afl fuzz ./harness -i ./seeds \
+  --duration 4h \
+  --accept-marker "VALID_FRAME" \
+  --custom-mutator ./mutators/dnp3_mutator.py
+```
+
+```bash Quick 10-minute experiment with aggressive stall detection
+agentic-afl fuzz ./harness -i ./seeds --duration 10m --stall-minutes 2
+```
+
+</CodeGroup>
+
+## Output
+
+When `--tui` is not active, Agentic-AFL prints a plain-text dashboard to stdout. A new row is emitted roughly every 25 seconds:
+
+```text Console output (no --tui)
+      Time   Edges       Execs  Stalls  Inject  Status
+  ────────────────────────────────────────────────────────────
+    1m05s     124        9823       0       0  fuzzing
+    2m30s     187       19432       1       0  stall×1
+    3m15s     312       27100       1       1  injected×1
+```
+
+| Column   | Source field            | Description                                        |
+| -------- | ----------------------- | -------------------------------------------------- |
+| `Time`   | `elapsed`               | Wall-clock time since campaign start               |
+| `Edges`  | `edges_found`           | Unique edges discovered by AFL++                   |
+| `Execs`  | `execs`                 | Total executions performed                         |
+| `Stalls` | `stalls_detected`       | Number of edge-growth stalls detected so far       |
+| `Inject` | `payloads_injected`     | Number of agent-generated payloads injected        |
+| `Status` | derived                 | `fuzzing`, `stall×N`, or `injected×N`              |
+
+## Campaign Summary
+
+At the end of every campaign, a results block is printed to stdout regardless of whether `--tui` was active:
+
+```text Campaign summary block
+══════════════════════════════════════════════════════════════════════
+  CAMPAIGN RESULTS — harness
+══════════════════════════════════════════════════════════════════════
+  Duration:          1h00m00s
+  Baseline edges:    124
+  Final edges:       893
+  Edge gain:         +769 (+620.2%)
+  Stalls detected:   3
+  Payloads injected: 3
+  LLM calls:         9
+  Math wall bypass:  ✅ YES
+══════════════════════════════════════════════════════════════════════
+```
+
+When `--log-dir` is set, the same data is serialised to a JSON file in that directory alongside any evidence string and mutator deployment status.
+
+<Note>
+  The harness must be compiled with AFL++ instrumentation (`afl-cc`). Agentic-AFL does not compile the harness itself — it only manages the AFL++ process lifecycle and the AgentLoop co-process.
+</Note>
+
+<Warning>
+  AFL++ processes are killed and restarted on campaign start to ensure a clean state. Run only one campaign at a time per machine to avoid port or shared-memory conflicts between AFL++ instances.
+</Warning>

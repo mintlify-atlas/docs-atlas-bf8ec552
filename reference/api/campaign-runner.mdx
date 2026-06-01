@@ -1,0 +1,244 @@
+---
+title: "CampaignRunner — Manage AFL++ Campaign Lifecycle"
+sidebarTitle: "CampaignRunner"
+description: "Top-level orchestration class that manages a complete AFL++ fuzzing campaign — process management, AgentLoop setup, monitoring, and result collection in a single async interface."
+---
+
+`CampaignRunner` is the top-level orchestration class that manages a complete fuzzing campaign. It replaces manual AFL++ process management and AgentLoop setup with a single async interface. Internally it handles AFL++ process lifecycle, AgentLoop orchestration, custom mutator deployment, edge-coverage monitoring, and JSON result serialization — all behind one `run()` call.
+
+## Import
+
+```python
+from pathlib import Path
+from agentic_afl.campaign import CampaignRunner
+```
+
+## Constructor
+
+<ParamField path="harness" type="Path" required>
+  Path to the AFL++-instrumented harness binary. The binary must already be compiled with AFL++ instrumentation (e.g., `afl-clang-fast`). The path is resolved to an absolute path at construction time.
+</ParamField>
+
+<ParamField path="seed_dir" type="Path" required>
+  Directory containing initial seed corpus files. All files in this directory are copied into the AFL++ input directory before the campaign starts.
+</ParamField>
+
+<ParamField path="duration" type="int" default="3600">
+  Campaign duration in seconds. The monitoring loop runs until this many seconds have elapsed or `request_shutdown()` is called. Defaults to one hour.
+</ParamField>
+
+<ParamField path="stall_minutes" type="int" default="5">
+  Minutes of edge plateau before the AgentLoop's stall detector triggers. Maps directly to `StallDetector._min_stall_time_seconds`. Lower values make the agent more aggressive; higher values reduce false-positive stall detection on slow targets.
+</ParamField>
+
+<ParamField path="accept_marker" type="str" default='"ACCEPT"'>
+  Stdout/stderr substring that indicates a full bypass has been achieved. Every ~5 seconds the runner replays recent AFL++ queue entries against the harness binary. If this marker appears in the output, `bypass_detected` is set and (if configured) the custom mutator is deployed.
+</ParamField>
+
+<ParamField path="custom_mutator" type="Path | None" default="None">
+  Path to a Python AFL++ custom mutator module (`.py` file). When a bypass is detected, the current AFL++ process is terminated and restarted with `AFL_PYTHON_MODULE` pointed at this file. This implements the Level 3 post-solve mutation strategy.
+</ParamField>
+
+<ParamField path="log_dir" type="Path | None" default="None">
+  Directory for JSON result files. When set, a timestamped `<target_name>_<YYYYMMDD_HHMMSS>.json` file is written at campaign end containing the full `CampaignResult` dict.
+</ParamField>
+
+<ParamField path="target_name" type="str | None" default="None">
+  Human-readable campaign name used in log output and the result filename. Defaults to `harness.stem` (the harness binary filename without extension).
+</ParamField>
+
+<ParamField path="on_update" type="Callable[[CampaignSnapshot], None] | None" default="None">
+  Callback fired approximately every 30 seconds with a `CampaignSnapshot` containing the current campaign state. Use this for dashboards, progress bars, or custom alerting. The callback is called synchronously inside the monitoring loop — keep it fast.
+</ParamField>
+
+## Methods
+
+### `async run() -> CampaignResult`
+
+Execute the full campaign lifecycle. Starts AFL++, initializes and runs AgentLoop, polls edge coverage, detects bypass via the accept marker, deploys the custom mutator if configured, and collects results. Blocks until `duration` seconds have elapsed or `request_shutdown()` is called.
+
+The working directory `.agentic_afl_workdir/` is created as a sibling of the harness binary and cleaned up before each run. Any stale `afl-fuzz` processes are killed with `SIGKILL` before the new campaign starts.
+
+### `request_shutdown() -> None`
+
+Request graceful campaign shutdown. Sets an internal `_shutdown` flag that the monitoring loop checks on its next iteration (~5 second latency). Safe to call from a signal handler. After shutdown, `run()` completes its current monitoring iteration, collects final metrics, terminates AFL++ and the AgentLoop, then returns the `CampaignResult`.
+
+## CampaignSnapshot
+
+The `CampaignSnapshot` dataclass is passed to the `on_update` callback every ~30 seconds. All fields are read-only snapshots; mutating them has no effect on the running campaign.
+
+<ResponseField name="elapsed" type="float">
+  Seconds elapsed since `run()` was called.
+</ResponseField>
+
+<ResponseField name="edges" type="int">
+  Current AFL++ `edges_found` value read from `fuzzer_stats`.
+</ResponseField>
+
+<ResponseField name="baseline_edges" type="int">
+  Edge count recorded within the first 10 seconds of the campaign, used as the baseline for `edge_gain` calculations.
+</ResponseField>
+
+<ResponseField name="execs" type="int">
+  Total executions performed by AFL++ (`execs_done` from `fuzzer_stats`).
+</ResponseField>
+
+<ResponseField name="execs_per_sec" type="float">
+  Execution throughput measured over the last 30-second window.
+</ResponseField>
+
+<ResponseField name="corpus_count" type="int">
+  Number of entries in AFL++'s queue (`corpus_count` from `fuzzer_stats`).
+</ResponseField>
+
+<ResponseField name="cycles_done" type="int">
+  Number of complete AFL++ fuzzing cycles (`cycles_done` from `fuzzer_stats`).
+</ResponseField>
+
+<ResponseField name="pending_favs" type="int">
+  Number of pending favored inputs (`pending_favs` from `fuzzer_stats`).
+</ResponseField>
+
+<ResponseField name="stalls_detected" type="int">
+  Total stall events detected and queued by AgentLoop.
+</ResponseField>
+
+<ResponseField name="stalls_solved" type="int">
+  Stall events that resulted in a successful SAT solve and payload injection.
+</ResponseField>
+
+<ResponseField name="payloads_injected" type="int">
+  Total payloads written to the AFL++ sync directory.
+</ResponseField>
+
+<ResponseField name="llm_calls" type="int">
+  Total LLM API calls made across all stall processing (each ReAct turn is one call).
+</ResponseField>
+
+<ResponseField name="react_turns" type="int">
+  Total ReAct loop iterations consumed across all processed stalls.
+</ResponseField>
+
+<ResponseField name="bypass_detected" type="bool">
+  Whether the accept marker has been observed in harness output.
+</ResponseField>
+
+<ResponseField name="bypass_time" type="float">
+  Seconds elapsed when bypass was first detected. Zero if no bypass yet.
+</ResponseField>
+
+<ResponseField name="bypass_evidence" type="str">
+  Filename of the AFL++ queue entry that triggered the bypass, or empty string.
+</ResponseField>
+
+<ResponseField name="mutator_deployed" type="bool">
+  Whether the custom mutator has been deployed and AFL++ restarted with it.
+</ResponseField>
+
+<ResponseField name="mutator_name" type="str">
+  Stem of the custom mutator module filename, or empty string if none configured.
+</ResponseField>
+
+<ResponseField name="edge_history" type="list[int]">
+  List of `edges_found` samples recorded every 30 seconds. Useful for plotting coverage growth curves.
+</ResponseField>
+
+## CampaignResult
+
+`CampaignResult` is the return value of `run()`. It is a frozen dataclass that can be serialized to JSON via `to_dict()`.
+
+<ResponseField name="target_name" type="str">
+  Campaign name (harness stem or the value passed to `target_name`).
+</ResponseField>
+
+<ResponseField name="baseline_edges" type="int">
+  Edge count at campaign start (measured within the first 10 seconds).
+</ResponseField>
+
+<ResponseField name="final_edges" type="int">
+  Edge count at campaign end.
+</ResponseField>
+
+<ResponseField name="edge_gain" type="int">
+  Absolute edge increase: `final_edges - baseline_edges`.
+</ResponseField>
+
+<ResponseField name="edge_gain_pct" type="float">
+  Percentage edge increase: `(edge_gain / baseline_edges) * 100`. Zero if `baseline_edges` is zero.
+</ResponseField>
+
+<ResponseField name="bypass_detected" type="bool">
+  Whether a full bypass (accept marker in harness output) was achieved.
+</ResponseField>
+
+<ResponseField name="bypass_time_seconds" type="int | None">
+  Integer seconds when bypass was first detected, or `None` if no bypass.
+</ResponseField>
+
+<ResponseField name="bypass_evidence" type="str | None">
+  Filename of the queue entry that triggered bypass, or `None`.
+</ResponseField>
+
+<ResponseField name="payloads_injected" type="int">
+  Total payloads injected into AFL++'s sync directory by AgentLoop.
+</ResponseField>
+
+<ResponseField name="stalls_detected" type="int">
+  Total stall events detected during the campaign.
+</ResponseField>
+
+<ResponseField name="llm_calls" type="int">
+  Total LLM API calls made during the campaign.
+</ResponseField>
+
+<ResponseField name="react_turns" type="int">
+  Total ReAct loop iterations consumed during the campaign.
+</ResponseField>
+
+<ResponseField name="elapsed_seconds" type="int">
+  Actual wall-clock seconds the campaign ran (may be less than `duration_seconds` if shutdown was requested early).
+</ResponseField>
+
+<ResponseField name="duration_seconds" type="int">
+  Configured campaign duration in seconds.
+</ResponseField>
+
+<ResponseField name="timeline" type="list[dict]">
+  List of timeline snapshots recorded approximately every 60 seconds. Each dict contains `time_seconds`, `edges`, `stalls_detected`, and `payloads_injected`.
+</ResponseField>
+
+<ResponseField name="mutator_deployed" type="bool">
+  Whether the custom mutator was deployed (AFL++ restarted with `AFL_PYTHON_MODULE`).
+</ResponseField>
+
+### `to_dict() -> dict`
+
+Returns the full `CampaignResult` as a JSON-serializable dictionary via `dataclasses.asdict()`. Suitable for writing directly to a file with `json.dumps()`.
+
+## Example
+
+```python
+import asyncio
+import signal
+from pathlib import Path
+from agentic_afl.campaign import CampaignRunner
+
+def on_update(snap):
+    print(f"{snap.elapsed:.0f}s  edges={snap.edges}  injected={snap.payloads_injected}")
+
+runner = CampaignRunner(
+    harness=Path("./harness"),
+    seed_dir=Path("./seeds"),
+    duration=3600,
+    stall_minutes=5,
+    log_dir=Path("./results"),
+    on_update=on_update,
+)
+
+# Graceful shutdown on Ctrl-C
+signal.signal(signal.SIGINT, lambda s, f: runner.request_shutdown())
+
+result = asyncio.run(runner.run())
+print(f"Edge gain: +{result.edge_gain} ({result.edge_gain_pct:+.1f}%)")
+print(f"Bypass: {result.bypass_detected}")
+```
