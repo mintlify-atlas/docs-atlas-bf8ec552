@@ -1,7 +1,7 @@
 ---
 title: "Fuzzer Bridge: Stall Detection and Payload Injection"
 sidebarTitle: "Fuzzer Bridge"
-description: "How StallDetector monitors AFL++ for edge plateaus, PayloadInjector atomically writes solved payloads, and DiversityGenerator maximizes post-bypass coverage."
+description: "How StallDetector monitors AFL++ edge plateaus, PayloadInjector atomically writes solved payloads, and DiversityGenerator maximizes post-bypass coverage."
 ---
 
 The fuzzer bridge is the layer between Agentic-AFL and the running AFL++ process. It has two jobs: detecting when AFL++ has stalled on a coverage plateau, and writing solved payloads back into AFL++'s input corpus. All communication is strictly filesystem-based — no shared memory, no pipes, no sockets. This design guarantees that the agent's latency (LLM API calls, Ghidra analysis, Z3 solving) never affects AFL++'s execution throughput.
@@ -56,6 +56,8 @@ detector = StallDetector(
     afl_output_dir=Path("./afl_output"),
     min_stall_cycles=50,
     target_binary=Path("./harness"),
+    stall_address_override="0x08001234",  # optional: skip GDB frontier discovery
+    min_stall_time_seconds=0,             # 0 = use cycle-based detection (default)
 )
 stalls = await detector.detect()
 for stall in stalls:

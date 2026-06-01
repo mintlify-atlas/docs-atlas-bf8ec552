@@ -1,7 +1,7 @@
 ---
-title: "AgentLoop — Asynchronous Orchestration Daemon"
+title: "AgentLoop — Async Stall-to-Solve Orchestration Daemon"
 sidebarTitle: "AgentLoop"
-description: "Central async daemon that polls for AFL++ stalls and drives the full Extract→Translate→Solve→Inject pipeline with ReAct self-correction and K-way Z3 voting."
+description: "Async daemon that polls AFL++ for coverage stalls and orchestrates Extract→Translate→Solve→Inject with priority queuing and Z3-based ReAct repair."
 ---
 
 `AgentLoop` is the central orchestration daemon. It polls for AFL++ stalls, processes them through the full Extract→Translate→Solve→Inject pipeline, and manages the ReAct self-correction loop. Each stall is placed on a priority queue by severity and processed one at a time; successful solves are permanently suppressed so the agent never re-processes an already-solved address.

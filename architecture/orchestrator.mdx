@@ -1,7 +1,7 @@
 ---
 title: "Orchestrator: AgentLoop, CARM, LLM, and Z3 Sandbox"
 sidebarTitle: "Orchestrator"
-description: "How AgentLoop coordinates the CARM retriever, LLMClient K-way voting, and subprocess-isolated Z3Sandbox to solve AFL++ stalls."
+description: "How AgentLoop drives the CARM retriever, LLMClient K-way parallel voting, and a subprocess-isolated Z3Sandbox to solve AFL++ coverage stalls."
 ---
 
 The orchestrator subsystem is the brain of Agentic-AFL. It receives `StallReport` objects from the fuzzer bridge, drives the full Extract → CARM → Generate → Solve → Inject pipeline, and manages the ReAct self-correction loop when Z3 scripts fail. All orchestrator components are `async`-native: they use `asyncio.gather` for parallel LLM generation, `asyncio.wait_for` for sandbox timeouts, and `asyncio.PriorityQueue` for stall ordering — ensuring the entire pipeline fits inside a single event loop without blocking AFL++.
@@ -166,7 +166,7 @@ For each turn (1 … max_react_turns):
 4. `TIMEOUT` — Z3 couldn't solve within the budget; suggests the constraint model may need concretization
 5. `UNKNOWN` — Z3 returned unknown; typically indicates non-linear arithmetic
 
-**Partial model acceptance** prevents the agent from accepting a trivially incomplete SAT result. A SAT model is only accepted if it constrains at least `min(8, input_len // 2)` byte-indexed variables. For short inputs (under 16 bytes), any SAT is accepted. If a model falls below this threshold, a `CorrectionEntry` is appended describing which byte positions are missing, and the loop continues to the next turn.
+**Partial model acceptance** prevents the agent from accepting a trivially incomplete SAT result. A SAT model is only accepted if it constrains at least `min(8, max(input_len // 2, 1))` byte-indexed variables. For a zero-length seed input the threshold is 1. If a model falls below this threshold, a `CorrectionEntry` is appended describing which byte positions are missing, and the loop continues to the next turn.
 
 <Tip>
   Set `DEBUG_MODE=true` in your environment to have the agent write each Z3 script and its result to `/tmp/agentic_afl_debug/` during a campaign. Files are named `turn{N}_k{K}_{verdict}.py` and `.txt` respectively.

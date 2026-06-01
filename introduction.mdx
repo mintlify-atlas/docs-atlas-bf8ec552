@@ -1,7 +1,7 @@
 ---
 title: "Agentic-AFL: Neuro-Symbolic Fuzzing for ICS/OT Binaries"
 sidebarTitle: "Introduction"
-description: "Agentic-AFL augments AFL++ with an LLM-driven agent to automatically bypass math and crypto stalls in ICS/OT protocol binaries."
+description: "Agentic-AFL augments AFL++ with an LLM-driven agent to automatically detect, translate, and bypass math and crypto stalls in ICS/OT protocol binaries."
 ---
 
 Agentic-AFL is a neuro-symbolic fuzzing orchestration framework that runs alongside AFL++ as an asynchronous co-process. When AFL++ stalls on a complex arithmetic or checksum constraint — the kind of math wall that standard mutation strategies cannot cross — Agentic-AFL intercepts the stall, extracts the relevant binary logic via Ghidra P-Code analysis, translates that logic into a Z3 SMT constraint using an LLM, solves it mathematically, and injects the concrete satisfying payload back into AFL++'s sync directory without ever pausing the fuzzer.
@@ -23,28 +23,28 @@ The key insight is the division of labor: the LLM is a **translator**, not a sol
 ## Key Features
 
 <CardGroup cols={2}>
-  <Card title="K-Way Voting" icon="code-branch">
+  <Card title="K-Way Voting" icon="code-branch" href="/how-it-works#k-way-voting-and-self-repair">
     Generates K independent Z3Py scripts in parallel per stall (default K=3) and accepts the first SAT result. Mitigates the LLM's syntax-error rate without incurring sequential latency.
   </Card>
-  <Card title="ReAct Self-Repair Loop" icon="rotate">
+  <Card title="ReAct Self-Repair Loop" icon="rotate" href="/how-it-works#k-way-voting-and-self-repair">
     When all K scripts fail, the best error message is automatically fed back to the LLM for iterative repair. Up to `max_react_turns` (default 5) attempts are made before deferring back to AFL++.
   </Card>
-  <Card title="CARM Retrieval" icon="database">
+  <Card title="CARM Retrieval" icon="database" href="/how-it-works#carm-constraint-aware-retrieval-memory">
     Constraint-Aware Retrieval Memory uses server-side Jaccard similarity on PostgreSQL to find previously successful Z3 templates with matching structural constraint profiles. Reuses knowledge across binaries and sessions.
   </Card>
-  <Card title="Taint-Bounded P-Code Slicing" icon="scissors">
+  <Card title="Taint-Bounded P-Code Slicing" icon="scissors" href="/how-it-works#the-pipeline">
     PCodeSlicer invokes Ghidra headless analysis and performs backward slicing bounded by taint propagation from the input buffer. Only instructions data-dependent on fuzzer-controlled bytes are included, keeping prompts concise.
   </Card>
-  <Card title="Async Payload Injection" icon="bolt">
+  <Card title="Async Payload Injection" icon="bolt" href="/how-it-works#the-pipeline">
     PayloadInjector writes solved payloads atomically into AFL++'s sync directory. AFL++ discovers and ingests them on its next cycle with zero interruption to the fuzzer process.
   </Card>
-  <Card title="Harvest Mode" icon="seedling">
+  <Card title="Harvest Mode" icon="seedling" href="/guides/harvest-mode">
     A self-bootstrapping corpus mode that disables CARM retrieval to force zero-shot Z3 generation, verifies each solve via edge-count delta after injection, and auto-commits verified (P-Code, tags, Z3 script) triplets back to the CARM database.
   </Card>
-  <Card title="Multi-Architecture Support" icon="microchip">
+  <Card title="Multi-Architecture Support" icon="microchip" href="/architecture/overview">
     Supports ARM32, ARM64, X86, X86\_64, MIPS32, and PPC32. Architecture determines BitVec widths in generated Z3 scripts and is tracked per constraint profile for architecture-filtered CARM queries.
   </Card>
-  <Card title="Multi-Provider LLM" icon="robot">
+  <Card title="Multi-Provider LLM" icon="robot" href="/configuration/environment-variables">
     Supports OpenAI GPT-4.1 and Google Gemini via a unified LLMClient interface. The provider and model are configured through environment variables with no code changes required.
   </Card>
 </CardGroup>

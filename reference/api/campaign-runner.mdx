@@ -1,7 +1,7 @@
 ---
-title: "CampaignRunner — Manage AFL++ Campaign Lifecycle"
+title: "CampaignRunner — AFL++ Campaign Lifecycle Manager"
 sidebarTitle: "CampaignRunner"
-description: "Top-level orchestration class that manages a complete AFL++ fuzzing campaign — process management, AgentLoop setup, monitoring, and result collection in a single async interface."
+description: "Manages a complete AFL++ fuzzing campaign: process lifecycle, AgentLoop setup, edge monitoring, custom mutator deployment, and JSON result collection."
 ---
 
 `CampaignRunner` is the top-level orchestration class that manages a complete fuzzing campaign. It replaces manual AFL++ process management and AgentLoop setup with a single async interface. Internally it handles AFL++ process lifecycle, AgentLoop orchestration, custom mutator deployment, edge-coverage monitoring, and JSON result serialization — all behind one `run()` call.
@@ -14,6 +14,10 @@ from agentic_afl.campaign import CampaignRunner
 ```
 
 ## Constructor
+
+<Note>
+  `harness`, `seed_dir`, and `duration` are positional parameters. Everything after `duration` — `stall_minutes`, `accept_marker`, `custom_mutator`, `log_dir`, `target_name`, and `on_update` — is keyword-only (enforced by the `*` separator in `__init__`). Always pass them by name.
+</Note>
 
 <ParamField path="harness" type="Path" required>
   Path to the AFL++-instrumented harness binary. The binary must already be compiled with AFL++ instrumentation (e.g., `afl-clang-fast`). The path is resolved to an absolute path at construction time.

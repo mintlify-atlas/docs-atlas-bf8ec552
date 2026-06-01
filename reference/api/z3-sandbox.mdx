@@ -1,7 +1,7 @@
 ---
 title: "Z3Sandbox — Isolated Z3 Script Execution Environment"
 sidebarTitle: "Z3Sandbox"
-description: "Executes LLM-generated Z3Py scripts in an isolated subprocess with a 512 MB memory cap, CPU time limit, and strict import whitelist to contain untrusted code."
+description: "Sandboxes LLM-generated Z3Py scripts in a subprocess with a 512 MB memory cap, CPU time limit, and import whitelist to safely contain untrusted code."
 ---
 
 `Z3Sandbox` executes LLM-generated Z3Py scripts in an isolated subprocess with strict timeouts and resource limits. LLM-generated code is untrusted; the sandbox enforces both time and memory budgets and intercepts dangerous imports before any user code runs. All K voting candidates from `LLMClient` are executed in parallel via `asyncio.gather`, making the sandbox the primary throughput bottleneck of the pipeline.

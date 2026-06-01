@@ -1,7 +1,7 @@
 ---
-title: "agentic-afl plot — Visualize Coverage Over Time"
+title: "agentic-afl plot: Generate a Coverage-Over-Time Plot"
 sidebarTitle: "plot"
-description: "Generate a coverage-over-time PNG plot from a campaign JSON result file saved by agentic-afl fuzz --log-dir. Marks payload injection events on the timeline."
+description: "Render a PNG coverage-over-time plot from a campaign JSON file produced by agentic-afl fuzz --log-dir. Payload injection events are marked on the timeline."
 ---
 
 `agentic-afl plot` generates a coverage-over-time plot from a campaign JSON result file saved with `--log-dir`. It delegates rendering to the `experiments/tests/plot_coverage.py` script bundled in the repository and saves the output as a PNG image.
@@ -18,7 +18,7 @@ agentic-afl plot <json_file> [-o <output>]
   Path to the campaign JSON result file produced by `agentic-afl fuzz --log-dir`. The file must exist; the command exits with an error if it cannot be found.
 </ParamField>
 
-<ParamField query="-o / --output" type="string">
+<ParamField query="-o / --output" type="string" default="None">
   Output image path. Defaults to the same name as the JSON file with a `.png` extension — for example, `./results/harness_20250101_120000.json` produces `./results/harness_20250101_120000.png`. Specify this flag to write the image to a different location or filename.
 </ParamField>
 

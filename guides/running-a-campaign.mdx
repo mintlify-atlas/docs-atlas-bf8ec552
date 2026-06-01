@@ -1,7 +1,7 @@
 ---
-title: "Running an Agentic-AFL Fuzzing Campaign"
+title: "Running an Agentic-AFL Fuzzing Campaign End-to-End"
 sidebarTitle: "Running a Campaign"
-description: "Start, monitor, and interpret a complete Agentic-AFL fuzzing campaign — from the basic fuzz command through TUI dashboards, result JSON, and coverage plots."
+description: "Start, monitor, and interpret an Agentic-AFL fuzzing campaign — from the fuzz command through the TUI dashboard, result JSON fields, and coverage plots."
 ---
 
 A campaign is the top-level unit of work in Agentic-AFL. It starts AFL++, co-launches the AgentLoop as an async daemon, monitors edge coverage, and — when a stall is detected — triggers the full Extract → Profile → Retrieve → Generate → Solve → Inject pipeline. Campaigns are driven by the `agentic-afl fuzz` subcommand and produce a JSON result file that captures every metric from baseline edges to bypass evidence.
@@ -72,9 +72,23 @@ The TUI is divided into four panels:
 | `--tui` | off | Enable the Rich terminal dashboard. |
 | `--debug` | off | Enable debug logging. Saves every raw LLM completion and Z3 script to `/tmp/agentic_afl_debug/` for post-mortem analysis. |
 
+## Print Dashboard Format
+
+When `--tui` is not used, Agentic-AFL prints a columnar dashboard to stdout every 25 seconds with these columns:
+
+```
+  Time    Edges       Execs  Stalls  Inject  Status
+  ────────────────────────────────────────────────────────────
+  1m05s     312    1048576       0       0  fuzzing
+  2m30s     489    2097152       1       0  stall×1
+  4m15s    1847    4194304       1      38  injected×38
+```
+
+The `Status` column shows `fuzzing` at baseline, `stall×N` when stalls have been detected, and `injected×N` after payloads have been written to the AFL++ sync directory.
+
 ## Campaign Result JSON
 
-When `--log-dir` is specified, Agentic-AFL writes a JSON result file at campaign end. The file is a serialization of the `CampaignResult` dataclass:
+When `--log-dir` is specified, Agentic-AFL writes a JSON result file at campaign end. The file is named `<target_name>_<timestamp>.json` and is a serialization of the `CampaignResult` dataclass:
 
 ```json
 {

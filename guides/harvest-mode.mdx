@@ -1,7 +1,7 @@
 ---
-title: "Building a CARM Template Corpus with Harvest Mode"
+title: "Building Your CARM Template Corpus with Harvest Mode"
 sidebarTitle: "Harvest Mode"
-description: "Use Harvest Mode to self-bootstrap the CARM template corpus by running zero-shot Z3 solves and committing AFL++-verified results to PostgreSQL."
+description: "Self-bootstrap the CARM template corpus using zero-shot Z3 generation with AFL++ edge-coverage verification to ensure only correct solves are committed."
 ---
 
 Harvest mode is a special operating mode where CARM retrieval is completely disabled, forcing the agent into zero-shot Z3 generation on every stall. When a generated Z3 script returns SAT and a payload is injected, Agentic-AFL waits up to 90 seconds to measure the AFL++ edge delta. If AFL++ discovers new edges as a direct result of the injection — confirming the payload genuinely bypassed the math wall in the real binary — the `(pcode_slice, constraint_tags, z3_script)` triplet is automatically committed to the PostgreSQL CARM corpus. Each verified solve becomes a reusable template for future campaigns against similar binaries.
@@ -110,17 +110,25 @@ asyncio.run(main())
 
 ## Harvest Metrics
 
-The `AgentLoop._metrics` dictionary is extended with two harvest-specific counters that complement the standard campaign metrics:
+`AgentLoop` tracks harvest-specific counters in its internal `_metrics` dictionary alongside the standard campaign metrics. Access them at any time via `agent.get_metrics()`, which also includes `queue_size` and `active_stalls`:
 
-| Metric | Description |
+| Metric key | Description |
 |---|---|
 | `stalls_detected` | Number of stall events queued during this harvest run. |
-| `solves_sat` | Number of Z3 scripts that returned SAT (tracked as `stalls_processed` in the base metrics). |
+| `stalls_processed` | Number of stalls that completed the full pipeline (including failed solves). |
 | `harvest_verified` | SAT solves confirmed by a positive AFL++ edge delta (`edge_delta > 0`). |
-| `harvest_committed` | Templates successfully written to the PostgreSQL CARM corpus. Should equal `harvest_verified` in a healthy run. |
-| `verification_rate` | `harvest_verified / solves_sat`. Values above 0.6 indicate high-quality zero-shot generation for this target. |
+| `harvest_committed` | Templates successfully written to the PostgreSQL CARM corpus. Equals `harvest_verified` in a healthy run. |
 
-These counters are accessible at any time via `agent.get_metrics()`, which returns the full metrics dictionary including `queue_size` and `active_stalls`.
+The `HarvestResult` dataclass — returned when you use the `HarvestDaemon` — provides per-binary aggregate fields:
+
+| Field | Description |
+|---|---|
+| `stalls_detected` | Stall events queued for this binary. |
+| `solves_attempted` | Total solve attempts across all stalls. |
+| `solves_sat` | Z3 scripts that returned SAT. |
+| `solves_verified` | SAT solves confirmed by positive edge delta. |
+| `templates_committed` | Triplets successfully written to PostgreSQL. |
+| `verification_rate` | `solves_verified / solves_sat`. Values above 0.6 indicate high-quality zero-shot generation for this target. |
 
 <Note>
   The verification step prevents false positives from polluting the corpus. A Z3 script can return SAT but produce a semantically wrong payload — for example, one that satisfies the symbolic CRC equation but uses the wrong byte ordering for the target architecture. The AFL++ edge-coverage oracle catches this: if no new edges appear within 90 seconds of injection, the solve is discarded and nothing is committed to PostgreSQL.

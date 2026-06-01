@@ -1,10 +1,10 @@
 ---
-title: "Writing an AFL++ Harness for Agentic-AFL"
+title: "Writing an AFL++-Instrumented Harness for Agentic-AFL"
 sidebarTitle: "Writing a Harness"
-description: "Learn how to write and compile AFL++-instrumented harness binaries that Agentic-AFL can fuzz and monitor for math wall bypasses."
+description: "Write and compile AFL++-instrumented harness binaries that Agentic-AFL can fuzz, monitor for edge coverage stalls, and confirm math wall bypasses."
 ---
 
-A harness is a thin C program that bridges AFL++ and your target library or protocol implementation. Agentic-AFL calls the harness as `./harness <input_file>`, feeds it mutated inputs, and watches its output for a configurable accept marker that signals the math or crypto validation wall has been bypassed. Before running any campaign, you need a correctly written and compiled harness — getting this step right determines how much of your target's state machine the fuzzer can explore.
+A harness is a thin C program that bridges AFL++ and your target library or protocol implementation. AFL++ calls the harness as `./harness @@`, where `@@` is replaced by the path to each mutated input file — the harness receives that path as `argv[1]`, opens the file, and passes its bytes to the target function. Agentic-AFL watches the harness's output for a configurable accept marker that signals the math or crypto validation wall has been bypassed. Before running any campaign, you need a correctly written and compiled harness — getting this step right determines how much of your target's state machine the fuzzer can explore.
 
 ## Harness Requirements
 
@@ -12,7 +12,7 @@ Every Agentic-AFL harness must satisfy three constraints:
 
 <Steps>
   <Step title="Accept input from argv[1]">
-    AFL++ passes the mutated input file path as the first command-line argument. The harness must open `argv[1]`, read it, and pass the bytes to the target function. Do **not** read from stdin — Agentic-AFL does not use deferred fork-server stdin mode.
+    AFL++ passes the mutated input file path as the first command-line argument (the `@@` placeholder). The harness must open `argv[1]`, read it, and pass the bytes to the target function. Do **not** read from stdin — Agentic-AFL does not use deferred fork-server stdin mode.
   </Step>
   <Step title="Compile with afl-cc">
     The binary must be instrumented with AFL++'s edge-coverage instrumentation. Compile with `afl-cc` (which wraps `clang` or `gcc`). Without instrumentation, AFL++ cannot measure coverage and the stall detector has no edge signal to monitor.

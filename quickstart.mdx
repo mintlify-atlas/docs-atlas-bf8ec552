@@ -1,5 +1,5 @@
 ---
-title: "Get started with Agentic-AFL"
+title: "Quickstart: Run Your First Agentic-AFL Fuzzing Campaign"
 sidebarTitle: "Quickstart"
 description: "Install Agentic-AFL, configure your environment, and run your first neuro-symbolic fuzzing campaign against an ICS/OT binary in minutes."
 ---
@@ -35,7 +35,7 @@ This guide walks you through installing Agentic-AFL, wiring up your environment,
   <Step title="Configure environment">
     Create a `.env` file at the project root. Agentic-AFL's config module automatically loads this file via python-dotenv on startup. Explicit shell exports always override `.env` values.
 
-    ```bash .env
+    ```bash
     LLM_API_PROVIDER=openai
     LLM_API_KEY=sk-...
     LLM_MODEL_NAME=gpt-4.1-2025-04-14
@@ -46,7 +46,7 @@ This guide walks you through installing Agentic-AFL, wiring up your environment,
 
     To use Google Gemini instead of OpenAI, set:
 
-    ```bash .env
+    ```bash
     LLM_API_PROVIDER=gemini
     GEMINI_API_KEY=AIza...
     LLM_MODEL_NAME=gemini-2.5-pro
@@ -108,18 +108,25 @@ This guide walks you through installing Agentic-AFL, wiring up your environment,
 When `--tui` is not set, Agentic-AFL prints a columnar dashboard to stdout that updates every 25 seconds:
 
 ```
-  ══════════════════════════════════════════════════════════════════════
-    Time     Edges       Execs  Stalls  Inject  Status
-  ────────────────────────────────────────────────────────────────────
-      30s      412       98421       0       0  fuzzing
-    1m05s      431      201034       0       0  fuzzing
-    5m30s      431      612890       1       0  stall×1
-    6m12s      589      641203       1       1  injected×1
+══════════════════════════════════════════════════════════════════════
+  AGENTIC-AFL
+  Target:   harness
+  Seeds:    ./seeds (3 files)
+  Duration: 1h00m00s
+  Stall:    5m threshold
+══════════════════════════════════════════════════════════════════════
+
+      Time   Edges       Execs  Stalls  Inject  Status
+  ────────────────────────────────────────────────────────────
+       30s     412       98421       0       0  fuzzing
+     1m05s     431      201034       0       0  fuzzing
+     5m30s     431      612890       1       0  stall×1
+     6m12s     589      641203       1       1  injected×1
 ```
 
 | Column | Meaning |
 |---|---|
-| **Time** | Elapsed campaign time in `HhMMmSSs` format. |
+| **Time** | Elapsed campaign time formatted as `HhMMmSSs`. |
 | **Edges** | Current `edges_found` from AFL++'s `fuzzer_stats`. |
 | **Execs** | Cumulative `execs_done` from AFL++'s `fuzzer_stats`. |
 | **Stalls** | Number of coverage stalls detected so far. |
